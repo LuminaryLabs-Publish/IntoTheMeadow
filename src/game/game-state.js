@@ -15,14 +15,17 @@ export function createInitialGameState({ manifest, dskInstall, sceneId = "arriva
 export function advanceGameState(state, input = {}) {
   const dt = Math.min(0.08, Math.max(0, Number(input.dt ?? 1 / 60)));
   const keys = input.keys ?? {};
-  const forward = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
+  // The renderer looks down +Z and its view basis points left on screen.
+  // Keep the gameplay axes in player-facing terms so every control agrees:
+  // W=forward, S=back, A=left, D=right.
+  const forward = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   const strafe = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   const length = Math.hypot(forward, strafe) || 1;
-  const yaw = state.player.yaw + Number(input.lookX ?? 0) * 0.0024;
-  const pitch = Math.max(-0.95, Math.min(0.95, state.player.pitch + Number(input.lookY ?? 0) * 0.0024));
+  const yaw = state.player.yaw - Number(input.lookX ?? 0) * 0.0024;
+  const pitch = Math.max(-0.95, Math.min(0.95, state.player.pitch - Number(input.lookY ?? 0) * 0.0024));
   const speed = Number(input.sprint ? 8.5 : 5.6);
-  let x = state.player.position.x + ((Math.sin(yaw) * forward + Math.cos(yaw) * strafe) / length) * speed * dt;
-  let z = state.player.position.z + ((Math.cos(yaw) * forward - Math.sin(yaw) * strafe) / length) * speed * dt;
+  let x = state.player.position.x + ((Math.sin(yaw) * forward - Math.cos(yaw) * strafe) / length) * speed * dt;
+  let z = state.player.position.z + ((Math.cos(yaw) * forward + Math.sin(yaw) * strafe) / length) * speed * dt;
   x = Math.max(-35, Math.min(35, x)); z = Math.max(-43, Math.min(66, z));
   const treeDistance = Math.hypot(x, z - 24);
   if (treeDistance < 5.2) { const push = (5.2 - treeDistance) / Math.max(treeDistance, 0.001); x += x / Math.max(treeDistance, 0.001) * push; z += (z - 24) / Math.max(treeDistance, 0.001) * push; }

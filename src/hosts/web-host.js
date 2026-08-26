@@ -24,6 +24,19 @@ export async function startWebHost({ canvas, hud, statusEl, loadingEl, debug = f
   let lastPlan = null;
   let lastRender = null;
   let stopped = false;
+  const keys = Object.create(null);
+  let lookX = 0;
+  let lookY = 0;
+  let eventMessage = "";
+  const onKey = (event) => {
+    if (["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "KeyE"].includes(event.code)) event.preventDefault();
+    keys[event.code] = event.type === "keydown";
+    if (event.type === "keydown" && event.code === "KeyE") { const next = game.interact(); eventMessage = next.lastEvent?.text ?? ""; game.save(); }
+  };
+  const onMouseMove = (event) => { if (document.pointerLockElement === canvas) { lookX += event.movementX; lookY += event.movementY; } };
+  const onCanvasClick = () => canvas.requestPointerLock?.();
+  addEventListener("keydown", onKey); addEventListener("keyup", onKey); addEventListener("mousemove", onMouseMove); canvas.addEventListener("click", onCanvasClick);
+  game.load();
 
   const gameHost = exposeGameHost({
     ...game,
@@ -59,7 +72,8 @@ export async function startWebHost({ canvas, hud, statusEl, loadingEl, debug = f
     if (stopped) return;
     try {
       const time = now / 1000;
-      game.tick({ time, dt: 1 / 60 });
+      game.tick({ time, dt: 1 / 60, keys, lookX, lookY, sprint: keys.ShiftLeft || keys.ShiftRight });
+      lookX = 0; lookY = 0;
       const rawPlan = game.getRenderPlan(time);
       const plan = planEnhancer.enhance(rawPlan);
       if (!plan.contract?.validation?.passed) {
@@ -83,6 +97,12 @@ export async function startWebHost({ canvas, hud, statusEl, loadingEl, debug = f
           `editor:${editorBridge.protocol}`
         ].join(" · ");
       }
+      if (!debug && hud) {
+        const state = game.getState();
+        const nearTree = Math.hypot(state.player.position.x, state.player.position.z - 24) < 8;
+        hud.hidden = false;
+        statusEl.textContent = eventMessage || (nearTree ? "Press E to inspect the old tree" : state.progression.activeObjectiveId === "inspect-tree" ? "Find the old tree" : "Follow the meadow path");
+      }
       requestAnimationFrame(frame);
     } catch (error) {
       showFatal(error);
@@ -100,6 +120,7 @@ export async function startWebHost({ canvas, hud, statusEl, loadingEl, debug = f
       if (!stopped) return;
       stopped = false;
       requestAnimationFrame(frame);
-    }
+    },
+    dispose() { removeEventListener("keydown", onKey); removeEventListener("keyup", onKey); removeEventListener("mousemove", onMouseMove); canvas.removeEventListener("click", onCanvasClick); }
   });
 }

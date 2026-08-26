@@ -43,7 +43,11 @@ export async function createIntoTheMeadowGame(options = {}) {
 
   function getRenderPlan(time = 0) {
     const nextTime = Number.isFinite(Number(time)) ? Number(time) : 0;
-    return nextTime === 0 ? baseRenderPlan : Object.freeze({ ...baseRenderPlan, time: nextTime });
+    const player = state.player;
+    return Object.freeze({ ...baseRenderPlan, time: nextTime, style: Object.freeze({
+      ...baseRenderPlan.style,
+      camera: Object.freeze({ ...baseRenderPlan.style.camera, position: { x: player.position.x, y: 2.05, z: player.position.z }, target: { x: player.position.x + Math.sin(player.yaw) * 12, y: 2.05 + Math.sin(player.pitch) * 12, z: player.position.z + Math.cos(player.yaw) * 12 }, fov: 72 })
+    }) });
   }
 
   function rebuildRenderPlan() {
@@ -95,6 +99,20 @@ export async function createIntoTheMeadowGame(options = {}) {
     getSnapshot: () => createGameSnapshot(game),
     tick(input = {}) {
       state = advanceGameState(state, input);
+      return state;
+    },
+    interact() {
+      state = advanceGameState(state, { interact: true, dt: 0, keys: {} });
+      return state;
+    },
+    save() {
+      globalThis.localStorage?.setItem("into-the-meadow-save-v1", JSON.stringify(state));
+      return state;
+    },
+    load() {
+      const raw = globalThis.localStorage?.getItem("into-the-meadow-save-v1");
+      if (!raw) return state;
+      try { state = Object.freeze(JSON.parse(raw)); } catch { /* keep current state */ }
       return state;
     },
     reset() {

@@ -1,8 +1,8 @@
 export const GAME_MANIFEST = Object.freeze({
   id: "into-the-meadow",
   title: "Into The Meadow",
-  version: "0.3.0",
-  build: "0.3.0-headless-editor-runtime",
+  version: "0.4.0",
+  build: "0.4.0-playable-meadow",
   route: "./index.html",
   publicUrl: "https://luminarylabs-publish.github.io/IntoTheMeadow/",
   defaultScene: "arrival-meadow",

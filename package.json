@@ -5,7 +5,7 @@
   "type": "module",
   "description": "DSK-composed meadow exploration game operated through the NexusEngine Headless Editor Runtime.",
   "scripts": {
-    "check": "node tests/static-smoke.mjs && node tests/dsk-registry-smoke.mjs && node tests/render-plan-smoke.mjs && node tests/renderer-v2-smoke.mjs && node tests/deterministic-scene-smoke.mjs && node tests/headless-editor-environment-smoke.mjs && node tests/headless-editor-command-smoke.mjs && node tests/headless-editor-loop-smoke.mjs && node tests/terrain-mountain-smoke.mjs",
+    "check": "node tests/static-smoke.mjs && node tests/dsk-registry-smoke.mjs && node tests/render-plan-smoke.mjs && node tests/renderer-v2-smoke.mjs && node tests/deterministic-scene-smoke.mjs && node tests/headless-editor-environment-smoke.mjs && node tests/headless-editor-command-smoke.mjs && node tests/headless-editor-loop-smoke.mjs && node tests/terrain-mountain-smoke.mjs && node tests/shadow-renderer-smoke.mjs",
     "test": "npm run check",
     "editor": "node scripts/nexus-editor.mjs",
     "editor:status": "node scripts/nexus-editor.mjs status",

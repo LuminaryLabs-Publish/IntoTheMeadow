@@ -14,15 +14,32 @@
     main::before{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(circle at 25% 24%,rgba(255,225,140,.25),transparent 34%),linear-gradient(180deg,rgba(255,220,140,.1),transparent 40%,rgba(54,70,28,.12));mix-blend-mode:soft-light}
     #hud{position:fixed;left:18px;top:18px;z-index:2;max-width:min(720px,calc(100vw - 36px));padding:12px 14px;border:1px solid rgba(255,244,208,.18);border-radius:18px;background:var(--glass);box-shadow:0 18px 70px rgba(0,0,0,.22);backdrop-filter:blur(14px);text-shadow:0 2px 12px #000}
     #hud[hidden]{display:none}#hud strong{letter-spacing:.08em;text-transform:uppercase}#status{margin-top:6px;color:#d8e2bd;font:13px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap}
-    #loading{position:fixed;inset:auto 24px 24px 24px;z-index:2;color:#eadca7;font:13px/1.35 ui-monospace,Menlo,monospace;text-shadow:0 2px 12px #000}
+    #loading{position:fixed;inset:0;z-index:3;display:grid;place-items:center;isolation:isolate;overflow:hidden;background:#25372b;color:var(--cream);transition:opacity .55s ease}
+    #loading::before{content:"";position:absolute;inset:-18px;z-index:-2;background:#25372b url("./assets/loading-preview.webp?v=0.4.1") center/cover no-repeat;filter:blur(12px)}
+    #loading::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(15,26,19,.24),rgba(12,21,15,.76))}
+    #loading[data-state="ready"]{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .55s ease,visibility 0s linear .55s}
+    .loading-panel{width:min(460px,calc(100vw - 48px));text-align:center;text-shadow:0 2px 14px #142218}
+    .loading-panel h1{font-size:clamp(24px,5vw,38px);font-weight:400;letter-spacing:.12em;margin:0 0 24px}
+    #loading-stage,#loading-percent{font:13px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+    #loading-progress{display:block;width:100%;height:8px;margin:16px 0 10px;accent-color:#dce3af}
+    #loading-retry{margin-top:16px;padding:9px 20px;background:#dce3af;color:#1c2e21;border:0;border-radius:5px;cursor:pointer}
+    @media(prefers-reduced-motion:reduce){#loading,#loading[data-state="ready"]{transition:none}}
   </style>
 </head>
 <body>
   <main aria-label="Into The Meadow game">
     <canvas id="scene" role="img" aria-label="A meadow path with grass, stones, flowers, and a focal tree"></canvas>
     <aside id="hud" hidden><strong>Into The Meadow</strong><div id="status">booting DSK stack...</div></aside>
-    <div id="loading">loading IntoTheMeadow...</div>
+    <section id="loading" aria-label="Loading Into The Meadow" aria-busy="true" data-state="loading">
+      <div class="loading-panel">
+        <h1>Into The Meadow</h1>
+        <div id="loading-stage" role="status">Starting application...</div>
+        <progress id="loading-progress" max="100" value="0" aria-label="Loading progress"></progress>
+        <span id="loading-percent">0%</span><br>
+        <button id="loading-retry" type="button" hidden>Retry</button>
+      </div>
+    </section>
   </main>
-  <script type="module" src="./src/boot/boot-game.js?v=0.4.0-playable-meadow"></script>
+  <script type="module" src="./src/boot/boot-game.js?v=0.4.1-terrain-loading"></script>
 </body>
 </html>

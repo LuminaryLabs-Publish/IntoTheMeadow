@@ -8,22 +8,38 @@ import { installIntoTheMeadowEditorBridge } from "../editor/install-editor-bridg
 async function loadExternalKits() {
   const meadowAreaEntry = GAME_MANIFEST.externalKits.find((entry) => entry.id === "meadow-area-kit");
   if (!meadowAreaEntry?.url) throw new Error("GAME_MANIFEST is missing meadow-area-kit URL");
-  const meadowAreaModule = await import(meadowAreaEntry.url);
+  let timeout;
+  const meadowAreaModule = await Promise.race([
+    import(meadowAreaEntry.url),
+    new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("Meadow dependencies timed out; retry loading.")), 20000); })
+  ]).finally(() => clearTimeout(timeout));
   if (typeof meadowAreaModule.createMeadowAreaKit !== "function") {
     throw new Error("meadow-area-kit did not expose createMeadowAreaKit");
   }
   return Object.freeze({ createMeadowAreaKit: meadowAreaModule.createMeadowAreaKit });
 }
 
-export async function startWebHost({ canvas, hud, statusEl, loadingEl, debug = false } = {}) {
+const nextPaint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+export async function startWebHost({ canvas, hud, statusEl, onLoading = () => {}, debug = false } = {}) {
   if (!canvas) throw new Error("IntoTheMeadow web host requires a canvas.");
   const externalKits = await loadExternalKits();
+  onLoading(25, "Dependencies loaded");
+  await nextPaint();
   const game = await createIntoTheMeadowGame({ externalKits });
+  game.load();
+  onLoading(50, "World initialized");
+  await nextPaint();
   const renderer = createMeadowWebglRendererV2({ canvas });
   const planEnhancer = createRenderPlanEnhancer();
+  const initialPlan = planEnhancer.enhance(game.getRenderPlan(0));
+  if (!initialPlan.contract?.validation?.passed) throw new Error(`meadow render contract failed: ${initialPlan.contract?.validation?.failures?.join("; ")}`);
+  onLoading(75, "Terrain composed; rendering meadow...");
+  await nextPaint();
   let lastPlan = null;
   let lastRender = null;
   let stopped = false;
+  let firstFrame = true;
   const keys = Object.create(null);
   let lookX = 0;
   let lookY = 0;
@@ -36,7 +52,6 @@ export async function startWebHost({ canvas, hud, statusEl, loadingEl, debug = f
   const onMouseMove = (event) => { if (document.pointerLockElement === canvas) { lookX += event.movementX; lookY += event.movementY; } };
   const onCanvasClick = () => canvas.requestPointerLock?.();
   addEventListener("keydown", onKey); addEventListener("keyup", onKey); addEventListener("mousemove", onMouseMove); canvas.addEventListener("click", onCanvasClick);
-  game.load();
 
   const gameHost = exposeGameHost({
     ...game,
@@ -55,16 +70,12 @@ export async function startWebHost({ canvas, hud, statusEl, loadingEl, debug = f
   const editorBridge = installIntoTheMeadowEditorBridge({ gameHost, canvas });
 
   if (hud) hud.hidden = !debug;
-  if (loadingEl) loadingEl.hidden = true;
 
   function showFatal(error) {
     stopped = true;
     if (hud) hud.hidden = false;
     if (statusEl) statusEl.textContent = String(error?.stack ?? error?.message ?? error);
-    if (loadingEl) {
-      loadingEl.hidden = false;
-      loadingEl.textContent = "IntoTheMeadow renderer stopped";
-    }
+    onLoading(null, `IntoTheMeadow renderer stopped: ${error?.message ?? error}`, "error");
     console.error(error);
   }
 
@@ -81,6 +92,11 @@ export async function startWebHost({ canvas, hud, statusEl, loadingEl, debug = f
       }
       lastPlan = plan;
       lastRender = renderer.render(plan);
+      if (firstFrame) {
+        if (!lastRender.vertexCount) throw new Error("First meadow frame contains no geometry");
+        firstFrame = false;
+        onLoading(100, "Meadow ready", "ready");
+      }
 
       if (debug && statusEl) {
         const diagnostics = game.getDiagnostics();

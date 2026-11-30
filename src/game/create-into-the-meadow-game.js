@@ -1,5 +1,6 @@
 import { GAME_MANIFEST } from "../content/game-manifest.js";
 import { ARRIVAL_MEADOW_CONFIG } from "../content/meadow-areas/arrival-meadow.js";
+import { createMountainTerrain, mergeMountainConfig } from "../content/world/terrain/terrain-mountain-01.js";
 import { createLocalMeadowSourcePlan } from "../content/meadow-areas/create-local-meadow-source-plan.js";
 import { STORY_BEATS } from "../content/story/story-beats.js";
 import { ARRIVAL_OBJECTIVES } from "../content/objectives/arrival-objectives.js";
@@ -35,6 +36,16 @@ export async function createIntoTheMeadowGame(options = {}) {
   const dskInstall = installDsks({ externalKits: { "meadow-area-kit": createMeadowAreaKit } });
   const meadow = createMeadowAreaKit(ARRIVAL_MEADOW_CONFIG);
   let baseRenderPlan = meadow.getRenderPlan({ time: 0 });
+  let terrainMountain = mergeMountainConfig({}, baseRenderPlan.terrainMountain ?? {});
+  function setTerrainMountain(patch = {}) {
+    const next = mergeMountainConfig(terrainMountain, patch);
+    const atmosphere = baseRenderPlan.objects?.find((object) => object.type === "atmosphere");
+    const descriptor = createMountainTerrain(baseRenderPlan.area, atmosphere, next);
+    if (!descriptor) throw new Error("Mountain terrain is unavailable in this scene");
+    terrainMountain = next;
+    return descriptor;
+  }
+  if (options.terrainMountain !== undefined) setTerrainMountain(options.terrainMountain);
   let state = createInitialGameState({
     manifest: GAME_MANIFEST,
     dskInstall,
@@ -44,7 +55,7 @@ export async function createIntoTheMeadowGame(options = {}) {
   function getRenderPlan(time = 0) {
     const nextTime = Number.isFinite(Number(time)) ? Number(time) : 0;
     const player = state.player;
-    return Object.freeze({ ...baseRenderPlan, time: nextTime, style: Object.freeze({
+    return Object.freeze({ ...baseRenderPlan, terrainMountain, time: nextTime, style: Object.freeze({
       ...baseRenderPlan.style,
       camera: Object.freeze({ ...baseRenderPlan.style.camera, position: { x: player.position.x, y: 2.05, z: player.position.z }, target: { x: player.position.x + Math.sin(player.yaw) * 12, y: 2.05 + Math.sin(player.pitch) * 12, z: player.position.z + Math.cos(player.yaw) * 12 }, fov: 72 })
     }) });
@@ -94,6 +105,7 @@ export async function createIntoTheMeadowGame(options = {}) {
     meadow,
     getState: () => state,
     getRenderPlan,
+    setTerrainMountain,
     rebuildRenderPlan,
     getDiagnostics,
     getSnapshot: () => createGameSnapshot(game),

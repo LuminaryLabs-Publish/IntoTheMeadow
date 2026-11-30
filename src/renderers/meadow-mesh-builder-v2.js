@@ -1,4 +1,5 @@
 import { MEADOW_RENDER_PLAN_SCHEMA, stableHash } from "../render-contract/meadow-render-plan-v2.js";
+import { MOUNTAIN_ID, buildMountainQuads } from "../content/world/terrain/terrain-mountain-01.js";
 
 const TAU = Math.PI * 2;
 
@@ -275,7 +276,15 @@ function addTerrain(mesh, plan) {
   }
 }
 
-function addAtmosphere(mesh, plan) {
+function addMountainTerrain(mesh, plan) {
+  const mountain = plan.world?.terrain?.objects?.find((object) => object.id === MOUNTAIN_ID);
+  if (!mountain) return false;
+  const color = rgb(mountain.visuals.mesh.color, "#7d8d62");
+  for (const quad of buildMountainQuads(mountain)) mesh.quad(...quad, color, { outline: 0 });
+  return true;
+}
+
+function addAtmosphere(mesh, plan, mountainExtracted = false) {
   const atmosphere = plan.atmosphere;
   if (!atmosphere?.enabled) return;
   const area = plan.area;
@@ -284,6 +293,7 @@ function addAtmosphere(mesh, plan) {
   const width = finite(area.width, 90) * 1.45;
   const hills = atmosphere.hills ?? [];
   hills.forEach((hill, layer) => {
+    if (mountainExtracted && layer === 0) return;
     const segments = 32;
     const nearZ = farZ + layer * 5;
     const color = rgb(hill.color, layer ? "#506f6d" : "#7d8d62");
@@ -654,7 +664,8 @@ export function buildMeadowMeshData(renderPlan = {}) {
   }
 
   const mesh = createMeshCollector();
-  addAtmosphere(mesh, renderPlan);
+  const mountainExtracted = addMountainTerrain(mesh, renderPlan);
+  addAtmosphere(mesh, renderPlan, mountainExtracted);
   addTerrain(mesh, renderPlan);
   addGrassField(mesh, renderPlan);
   addFlowerField(mesh, renderPlan);

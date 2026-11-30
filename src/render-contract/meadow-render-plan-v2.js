@@ -1,3 +1,5 @@
+import { createMountainTerrain } from "../content/world/terrain/terrain-mountain-01.js";
+
 export const MEADOW_RENDER_PLAN_SCHEMA = "meadow-render-plan/v2";
 export const MEADOW_RENDER_PLAN_VERSION = 2;
 
@@ -364,6 +366,7 @@ function topologySummary(plan = {}) {
     seed: plan.seed,
     area: plan.area,
     terrain: plan.terrainSurface,
+    terrainObjects: plan.world?.terrain?.objects,
     grass: {
       batches: plan.fields?.grass?.staticBatches?.map((batch) => [batch.id, batch.lod, batch.cardCount]),
       groups: plan.fields?.grass?.drawGroups?.map((group) => [
@@ -391,10 +394,12 @@ export function sourceTopologyKey(renderPlan = {}) {
     rotation: object.rotation,
     points: object.type === "path" ? object.points : undefined,
     width: object.type === "path" ? object.width : undefined,
+    hills: object.type === "atmosphere" ? object.hills : undefined,
+    atmosphereEnabled: object.type === "atmosphere" ? object.enabled : undefined,
     branchCount: object.type === "focal-tree" ? object.branchCount : undefined,
     canopyRadius: object.type === "focal-tree" ? object.canopyRadius : undefined
   }));
-  return stableHash({ id: renderPlan.id, version: renderPlan.version, seed: renderPlan.seed, area: renderPlan.area, style: renderPlan.style, objects });
+  return stableHash({ id: renderPlan.id, version: renderPlan.version, seed: renderPlan.seed, area: renderPlan.area, style: renderPlan.style, terrainMountain: renderPlan.terrainMountain, objects });
 }
 
 export function validateMeadowRenderPlanV2(renderPlan = {}) {
@@ -422,6 +427,12 @@ export function createMeadowRenderPlanV2(renderPlan = {}, options = {}) {
   const atmosphere = objects.find((object) => object.type === "atmosphere") ?? null;
   const focalTree = options.focalTree ?? objects.find((object) => object.type === "focal-tree") ?? {};
   const terrainSurface = createTerrainSurface({ ...renderPlan, objects });
+  const mountain = createMountainTerrain(renderPlan.area, atmosphere, renderPlan.terrainMountain);
+  const terrainObjects = Object.freeze([
+    Object.freeze({ id: "Terrain_Existing", path: "World/Terrain/Terrain_Existing", type: "terrain-surface", surfaceId: terrainSurface.id }),
+    ...(mountain ? [mountain] : [])
+  ]);
+  const world = Object.freeze({ ...renderPlan.world, terrain: Object.freeze({ ...renderPlan.world?.terrain, objects: terrainObjects }) });
   const pathSurface = Object.freeze({
     id: terrainSurface.path.id,
     type: "path-surface",
@@ -436,6 +447,7 @@ export function createMeadowRenderPlanV2(renderPlan = {}, options = {}) {
     schemaVersion: MEADOW_RENDER_PLAN_VERSION,
     objects: compatibilityObjects,
     terrainSurface,
+    world,
     pathSurface,
     atmosphere,
     fields: Object.freeze({

@@ -256,26 +256,36 @@ function addTerrain(mesh, plan) {
   const surface = plan.terrainSurface;
   const bounds = surface.bounds;
   const resolution = surface.resolution;
-  const xSegments = Math.max(2, Math.floor(finite(resolution.xSegments, 64)));
-  const zSegments = Math.max(2, Math.floor(finite(resolution.zSegments, 82)));
-  const x0 = finite(bounds.x) - finite(bounds.width) * 0.5;
-  const z0 = finite(bounds.z) - finite(bounds.depth) * 0.5;
-  const dx = finite(bounds.width) / xSegments;
-  const dz = finite(bounds.depth) / zSegments;
-
-  for (let zIndex = 0; zIndex < zSegments; zIndex += 1) {
-    for (let xIndex = 0; xIndex < xSegments; xIndex += 1) {
-      const a = sampleMeadowTerrain(plan, x0 + xIndex * dx, z0 + zIndex * dz);
-      const b = sampleMeadowTerrain(plan, x0 + (xIndex + 1) * dx, z0 + zIndex * dz);
-      const c = sampleMeadowTerrain(plan, x0 + (xIndex + 1) * dx, z0 + (zIndex + 1) * dz);
-      const d = sampleMeadowTerrain(plan, x0 + xIndex * dx, z0 + (zIndex + 1) * dz);
-      const normal = normalize(cross(subtract(b.position, a.position), subtract(d.position, a.position)));
-      const color = mix(mix(a.color, b.color, 0.5), mix(c.color, d.color, 0.5), 0.5);
-      mesh.quad(a.position, b.position, c.position, d.position, color, { outline: 0, normals: [normal, normal, normal, normal] });
+  const fallback = {
+    x: finite(bounds.x), z: finite(bounds.z),
+    width: finite(bounds.width), depth: finite(bounds.depth),
+    xSegments: Math.max(2, Math.floor(finite(resolution.xSegments, 64))),
+    zSegments: Math.max(2, Math.floor(finite(resolution.zSegments, 82)))
+  };
+  const tiles = Array.isArray(surface.chunks) && surface.chunks.length ? surface.chunks : [fallback];
+  for (const tile of tiles) {
+    const xSegments = Math.max(2, Math.floor(finite(tile.xSegments, fallback.xSegments)));
+    const zSegments = Math.max(2, Math.floor(finite(tile.zSegments, fallback.zSegments)));
+    const width = finite(tile.width, fallback.width);
+    const depth = finite(tile.depth, fallback.depth);
+    const x0 = finite(tile.x, fallback.x) - width * 0.5;
+    const z0 = finite(tile.z, fallback.z) - depth * 0.5;
+    const dx = width / xSegments;
+    const dz = depth / zSegments;
+    for (let zIndex = 0; zIndex < zSegments; zIndex += 1) {
+      for (let xIndex = 0; xIndex < xSegments; xIndex += 1) {
+        const a = sampleMeadowTerrain(plan, x0 + xIndex * dx, z0 + zIndex * dz);
+        const b = sampleMeadowTerrain(plan, x0 + (xIndex + 1) * dx, z0 + zIndex * dz);
+        const c = sampleMeadowTerrain(plan, x0 + (xIndex + 1) * dx, z0 + (zIndex + 1) * dz);
+        const d = sampleMeadowTerrain(plan, x0 + xIndex * dx, z0 + (zIndex + 1) * dz);
+        // Cross(d-a, b-a) gives the terrain's upward-facing normal.
+        const normal = normalize(cross(subtract(d.position, a.position), subtract(b.position, a.position)));
+        const color = mix(mix(a.color, b.color, 0.5), mix(c.color, d.color, 0.5), 0.5);
+        mesh.quad(a.position, b.position, c.position, d.position, color, { outline: 0, normals: [normal, normal, normal, normal] });
+      }
     }
   }
 }
-
 function addMountainTerrain(mesh, plan) {
   const mountain = plan.world?.terrain?.objects?.find((object) => object.id === MOUNTAIN_ID);
   if (!mountain) return false;

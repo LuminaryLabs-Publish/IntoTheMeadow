@@ -4,6 +4,7 @@ import { exposeGameHost } from "../boot/expose-game-host.js";
 import { createRenderPlanEnhancer } from "../game/enhance-render-plan.js";
 import { createMeadowWebglRendererV2 } from "../renderers/meadow-webgl-renderer-v2-compatible.js?v=0.3.0-headless-editor";
 import { installIntoTheMeadowEditorBridge } from "../editor/install-editor-bridge.js?v=0.3.0-headless-editor";
+import { applyMeadowWorldUpgrade, getMeadowWorldUpgradeDiagnostics, sampleMeadowTerrain } from "../world/meadow-world-upgrade.js?v=0.5.0";
 
 async function loadExternalKits() {
   const meadowAreaEntry = GAME_MANIFEST.externalKits.find((entry) => entry.id === "meadow-area-kit");
@@ -33,7 +34,10 @@ export async function startWebHost({ canvas, hud, statusEl, onLoading = () => {}
   await nextPaint();
   const renderer = createMeadowWebglRendererV2({ canvas });
   const planEnhancer = createRenderPlanEnhancer();
-  const initialPlan = planEnhancer.enhance(game.getRenderPlan(0));
+  const initialRawPlan = game.getRenderPlan(0);
+  const stableCamera = initialRawPlan.style.camera;
+  const initialEnhancedPlan = planEnhancer.enhance({ ...initialRawPlan, style: { ...initialRawPlan.style, camera: stableCamera } });
+  const initialPlan = applyMeadowWorldUpgrade({ ...initialEnhancedPlan, style: { ...initialEnhancedPlan.style, camera: initialRawPlan.style.camera } });
   if (!initialPlan.contract?.validation?.passed) throw new Error(`meadow render contract failed: ${initialPlan.contract?.validation?.failures?.join("; ")}`);
   onLoading(75, "Terrain composed; rendering meadow...");
   await nextPaint();
@@ -87,7 +91,20 @@ export async function startWebHost({ canvas, hud, statusEl, onLoading = () => {}
       game.tick({ time, dt: 1 / 60, keys, lookX, lookY, sprint: keys.ShiftLeft || keys.ShiftRight });
       lookX = 0; lookY = 0;
       const rawPlan = game.getRenderPlan(time);
-      const plan = planEnhancer.enhance(rawPlan);
+      // Keep camera motion out of the static enhancer key; only the chunk window changes topology.
+      const enhanced = planEnhancer.enhance({ ...rawPlan, style: { ...rawPlan.style, camera: stableCamera } });
+      const streamed = applyMeadowWorldUpgrade({ ...enhanced, style: { ...enhanced.style, camera: rawPlan.style.camera } });
+      const player = game.getState().player;
+      const groundY = sampleMeadowTerrain(streamed, player.position.x, player.position.z).position[1];
+      const targetX = player.position.x + Math.sin(player.yaw) * 12;
+      const targetZ = player.position.z + Math.cos(player.yaw) * 12;
+      const targetY = sampleMeadowTerrain(streamed, targetX, targetZ).position[1];
+      const camera = Object.freeze({
+        ...rawPlan.style.camera,
+        position: Object.freeze({ ...rawPlan.style.camera.position, y: groundY + 2.05 }),
+        target: Object.freeze({ ...rawPlan.style.camera.target, y: targetY + 2.05 + Math.sin(player.pitch) * 12 })
+      });
+      const plan = Object.freeze({ ...streamed, style: Object.freeze({ ...streamed.style, camera }) });
       if (!plan.contract?.validation?.passed) {
         throw new Error(`meadow render contract failed: ${plan.contract?.validation?.failures?.join("; ")}`);
       }
@@ -102,12 +119,16 @@ export async function startWebHost({ canvas, hud, statusEl, onLoading = () => {}
       if (debug && statusEl) {
         const diagnostics = game.getDiagnostics();
         const counts = plan.contract.descriptorCounts;
+        const worldDiagnostics = getMeadowWorldUpgradeDiagnostics(plan);
         statusEl.textContent = [
           diagnostics.validation.passed ? "ok" : "bad",
           `schema:v${plan.schemaVersion}`,
           `grass:${counts.grassInstances}`,
           `flowers:${counts.flowerClusters}`,
           `rocks:${counts.rocks}`,
+          `chunks:${worldDiagnostics.chunks}`,
+          `lod:${worldDiagnostics.lod.near}/${worldDiagnostics.lod.mid}/${worldDiagnostics.lod.far}`,
+          `tree:${worldDiagnostics.treeSegments}/${worldDiagnostics.leafClusters}`,
           `vertices:${lastRender.vertexCount}`,
           `gpu:${lastRender.cacheState}`,
           `plan:${plan.runtime?.enhancerCache?.state ?? "warming"}`,
@@ -118,7 +139,7 @@ export async function startWebHost({ canvas, hud, statusEl, onLoading = () => {}
         const state = game.getState();
         const nearTree = Math.hypot(state.player.position.x, state.player.position.z - 24) < 8;
         hud.hidden = false;
-        statusEl.textContent = eventMessage || (nearTree ? "Press E to inspect the old tree" : state.progression.activeObjectiveId === "inspect-tree" ? "Find the old tree" : "Follow the meadow path");
+        statusEl.textContent = eventMessage || (nearTree ? "Press E to inspect the God Tree" : state.progression.activeObjectiveId === "inspect-tree" ? "Find the old tree" : "Follow the meadow path");
       }
       // CI captures the genuine first frame and diagnostics without a continuous GPU workload.
       if (observation) stopped = true;

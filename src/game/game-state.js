@@ -26,9 +26,20 @@ export function advanceGameState(state, input = {}) {
   const speed = Number(input.sprint ? 8.5 : 5.6);
   let x = state.player.position.x + ((Math.sin(yaw) * forward - Math.cos(yaw) * strafe) / length) * speed * dt;
   let z = state.player.position.z + ((Math.cos(yaw) * forward + Math.sin(yaw) * strafe) / length) * speed * dt;
-  x = Math.max(-35, Math.min(35, x)); z = Math.max(-43, Math.min(66, z));
-  const treeDistance = Math.hypot(x, z - 24);
-  if (treeDistance < 5.2) { const push = (5.2 - treeDistance) / Math.max(treeDistance, 0.001); x += x / Math.max(treeDistance, 0.001) * push; z += (z - 24) / Math.max(treeDistance, 0.001) * push; }
+  // The streamed world is unbounded; reject invalid coordinates without imposing the old meadow clamp.
+  if (!Number.isFinite(x)) x = state.player.position.x;
+  if (!Number.isFinite(z)) z = state.player.position.z;
+  const treeDx = x;
+  const treeDz = z - 24;
+  const treeDistance = Math.hypot(treeDx, treeDz);
+  if (treeDistance < 5.2) {
+    if (treeDistance < 0.001) { x = 0; z = 18.8; }
+    else {
+      const push = (5.2 - treeDistance) / treeDistance;
+      x += treeDx * push;
+      z += treeDz * push;
+    }
+  }
   const pathProgress = Math.max(0, Math.min(1, (z + 43) / 67));
   const completed = new Set(state.progression.completedObjectiveIds); const story = new Set(state.progression.storyBeatIds);
   if (pathProgress >= 0.35) completed.add("walk-the-path");

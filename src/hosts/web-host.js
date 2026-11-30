@@ -4,7 +4,8 @@ import { exposeGameHost } from "../boot/expose-game-host.js";
 import { createRenderPlanEnhancer } from "../game/enhance-render-plan.js";
 import { createMeadowWebglRendererV2 } from "../renderers/meadow-webgl-renderer-v2-compatible.js?v=0.3.0-headless-editor";
 import { installIntoTheMeadowEditorBridge } from "../editor/install-editor-bridge.js?v=0.3.0-headless-editor";
-import { applyMeadowWorldUpgrade, getMeadowWorldUpgradeDiagnostics, sampleMeadowTerrain } from "../world/meadow-world-upgrade.js?v=0.5.0";
+import { applyMeadowWorldUpgrade, getMeadowWorldUpgradeDiagnostics } from "../world/meadow-world-upgrade.js?v=0.5.0";
+import { sampleMeadowTerrain } from "../renderers/meadow-mesh-builder-v2.js";
 
 async function loadExternalKits() {
   const meadowAreaEntry = GAME_MANIFEST.externalKits.find((entry) => entry.id === "meadow-area-kit");

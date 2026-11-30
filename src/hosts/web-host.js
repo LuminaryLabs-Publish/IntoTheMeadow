@@ -19,7 +19,8 @@ async function loadExternalKits() {
   return Object.freeze({ createMeadowAreaKit: meadowAreaModule.createMeadowAreaKit });
 }
 
-const nextPaint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+// Yield without requiring animation frames: hidden or headless tabs may pause rAF.
+const nextPaint = () => new Promise((resolve) => setTimeout(resolve, 16));
 
 export async function startWebHost({ canvas, hud, statusEl, onLoading = () => {}, debug = false } = {}) {
   if (!canvas) throw new Error("IntoTheMeadow web host requires a canvas.");
@@ -125,7 +126,8 @@ export async function startWebHost({ canvas, hud, statusEl, onLoading = () => {}
     }
   }
 
-  requestAnimationFrame(frame);
+  // Render the first frame even when the browser has not started animation callbacks.
+  frame(performance.now());
   return Object.freeze({
     game,
     renderer,

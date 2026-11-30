@@ -8,6 +8,7 @@ const percentEl = document.querySelector("#loading-percent");
 const retryEl = document.querySelector("#loading-retry");
 const params = new URLSearchParams(location.search);
 const debug = params.has("debug");
+const observation = debug && params.get("editor-observation") === "1";
 
 function onLoading(progress, message, state = "loading") {
   if (progress != null) {
@@ -24,7 +25,7 @@ retryEl.addEventListener("click", () => location.reload());
 
 async function boot() {
   const { startWebHost } = await import("../hosts/web-host.js?v=0.4.1-terrain-loading");
-  await startWebHost({ canvas, hud, statusEl, onLoading, debug });
+  await startWebHost({ canvas, hud, statusEl, onLoading, debug, observation });
 }
 boot().catch((error) => {
   if (hud) hud.hidden = false;

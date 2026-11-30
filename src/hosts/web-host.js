@@ -22,7 +22,7 @@ async function loadExternalKits() {
 // Yield without requiring animation frames: hidden or headless tabs may pause rAF.
 const nextPaint = () => new Promise((resolve) => setTimeout(resolve, 16));
 
-export async function startWebHost({ canvas, hud, statusEl, onLoading = () => {}, debug = false } = {}) {
+export async function startWebHost({ canvas, hud, statusEl, onLoading = () => {}, debug = false, observation = false } = {}) {
   if (!canvas) throw new Error("IntoTheMeadow web host requires a canvas.");
   const externalKits = await loadExternalKits();
   onLoading(25, "Dependencies loaded");
@@ -120,7 +120,9 @@ export async function startWebHost({ canvas, hud, statusEl, onLoading = () => {}
         hud.hidden = false;
         statusEl.textContent = eventMessage || (nearTree ? "Press E to inspect the old tree" : state.progression.activeObjectiveId === "inspect-tree" ? "Find the old tree" : "Follow the meadow path");
       }
-      requestAnimationFrame(frame);
+      // CI captures the genuine first frame and diagnostics without a continuous GPU workload.
+      if (observation) stopped = true;
+      else requestAnimationFrame(frame);
     } catch (error) {
       showFatal(error);
     }
